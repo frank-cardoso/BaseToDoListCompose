@@ -20,6 +20,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -29,38 +30,57 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import br.edu.satc.todolistcompose.data.TaskData
-import br.edu.satc.todolistcompose.mockTaskData
+import androidx.lifecycle.viewmodel.compose.viewModel
+import br.edu.satc.todolistcompose.data.local.Task
 import br.edu.satc.todolistcompose.ui.components.TaskCard
 import br.edu.satc.todolistcompose.ui.theme.ToDoListComposeTheme
+import br.edu.satc.todolistcompose.ui.viewmodel.TaskViewModel
 import kotlinx.coroutines.launch
 
 @Preview(showBackground = true)
 @Composable
 fun PreviewHomeScreen() {
-    ToDoListComposeTheme { HomeScreen() }
+    val sampleTasks = listOf(
+        Task(id = 1, title = "Comprar pao", description = "Comprar pao na padaria", complete = false),
+        Task(id = 2, title = "Estudar Kotlin", description = "Revisar Room e Compose", complete = true)
+    )
+
+    ToDoListComposeTheme {
+        Content(tasks = sampleTasks, onTaskCheckedChange = { _, _ -> })
+    }
 }
 
 @Composable
-fun HomeScreen() {
+fun HomeScreen(taskViewModel: TaskViewModel = viewModel()) {
+    val tasks by taskViewModel.tasks.collectAsState()
+
     Box(
         modifier = Modifier
             .fillMaxSize()
             .padding(top = 8.dp)
     ) {
-        // Conteúdo principal (lista de items)
-        Content()
+        Content(
+            tasks = tasks,
+            onTaskCheckedChange = { task, isChecked ->
+                taskViewModel.updateTaskChecked(task, isChecked)
+            }
+        )
 
-        // Dialog new Task
-        NewTask()
+        NewTask(onSave = taskViewModel::addTask)
     }
 }
 
 @Composable
-fun Content() {
+fun Content(
+    tasks: List<Task>,
+    onTaskCheckedChange: (Task, Boolean) -> Unit
+) {
     LazyColumn {
-        items(items = mockTaskData) { task ->
-            TaskCard(taskData = task, onTaskCheckedChange = { /*TODO*/ })
+        items(items = tasks, key = { it.id }) { task ->
+            TaskCard(
+                taskData = task,
+                onTaskCheckedChange = { isChecked -> onTaskCheckedChange(task, isChecked) }
+            )
         }
     }
 }
@@ -69,9 +89,8 @@ fun Content() {
  * NewTask abre uma janela estilo "modal". No Android conhecida por BottomSheet.
  * Aqui podemos "cadastrar uma nova Task".
  */
-
 @Composable
-fun NewTask() {
+fun NewTask(onSave: (title: String, description: String) -> Unit) {
     val sheetState = rememberModalBottomSheetState()
     val scope = rememberCoroutineScope()
     var taskTitle by remember { mutableStateOf("") }
@@ -100,7 +119,6 @@ fun NewTask() {
             },
             sheetState = sheetState,
         ) {
-            // Sheet content
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -111,31 +129,22 @@ fun NewTask() {
                 OutlinedTextField(
                     value = taskTitle,
                     onValueChange = { taskTitle = it },
-                    label = { Text(text = "Título da tarefa") })
+                    label = { Text(text = "Titulo da tarefa") })
                 OutlinedTextField(
                     value = taskDescription,
                     onValueChange = { taskDescription = it },
-                    label = { Text(text = "Descrição da tarefa") })
+                    label = { Text(text = "Descricao da tarefa") })
                 Button(
                     modifier = Modifier.padding(top = 4.dp),
                     onClick = {
-                        // Aqui salvaríamos a nova Task
+                        onSave(taskTitle, taskDescription)
+
                         scope.launch { sheetState.hide() }.invokeOnCompletion {
                             if (!sheetState.isVisible) {
                                 showBottomSheet = false
                             }
                         }
 
-                        // Salva nova task
-                        mockTaskData.add(
-                            TaskData(
-                                title = taskTitle,
-                                description = taskDescription,
-                                complete = false
-                            )
-                        )
-
-                        // Limpa os campos
                         taskTitle = ""
                         taskDescription = ""
 

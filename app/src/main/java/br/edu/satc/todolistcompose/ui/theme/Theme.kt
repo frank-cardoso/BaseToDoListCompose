@@ -5,6 +5,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import br.edu.satc.todolistcompose.data.preferences.ThemeMode
 
 val LightColors = lightColorScheme(
     primary = md_theme_light_primary,
@@ -70,14 +71,17 @@ val DarkColors = darkColorScheme(
 
 @Composable
 fun ToDoListComposeTheme(
-    darkTheme: Boolean = isSystemInDarkTheme(),
-    // Dynamic color is available on Android 12+
-    dynamicColor: Boolean = true,
+    themeMode: ThemeMode = ThemeMode.SYSTEM,
     content: @Composable () -> Unit
 ) {
+    val useDarkTheme = when (themeMode) {
+        ThemeMode.LIGHT -> false
+        ThemeMode.DARK -> true
+        ThemeMode.SYSTEM -> isSystemInDarkTheme()
+    }
 
     MaterialTheme(
-        colorScheme = LightColors,
+        colorScheme = if (useDarkTheme) DarkColors else LightColors,
         typography = Typography,
         content = content
     )
